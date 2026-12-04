@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import {
+  createThickCardstock,
   createHingeManager,
   createPapercraftChimesTierCard,
+  createChimePerformerCard,
   createStanchionCard,
   createNameplateCard,
   createMuseumBenchCard,
@@ -13,6 +15,29 @@ export function createSpread2() {
   const leftRoot = new THREE.Group();
   const rightRoot = new THREE.Group();
   const hm = createHingeManager();
+  const notes = [
+    [leftRoot, -3.48, 3.08, 0.37, "♪"],
+    [leftRoot, -1.98, 3.58, 0.43, "♫"],
+    [rightRoot, 0.5, 3.18, 0.35, "♪"],
+    [rightRoot, 1.9, 3.54, 0.39, "♪"],
+    [rightRoot, 3.32, 3.12, 0.44, "♫"],
+  ].map(([parent, x, y, size, symbol], i) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    ctx.font = '108px "DejaVu Sans", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = i % 2 ? "#e1b45f" : "#efd196";
+    ctx.fillText(symbol, 64, 66);
+    const ink = new THREE.CanvasTexture(canvas);
+    ink.colorSpace = THREE.SRGBColorSpace;
+    const card = createThickCardstock(ink, size, size, { thickness: 0.023, tabWidth: 0 });
+    card.position.set(x, y, -1.95);
+    parent.add(card);
+    return { card, x, y, phase: i * 1.45 };
+  });
+  let noteTime = 0;
 
   // ---- L-SHAPED 3-TIER PAPERCRAFT CHIMES MODEL (faithful to 曾侯乙编钟展厅.jpg!) ----
   // Left Wing angled slightly inward (+0.16 rad) toward spine corner; Right Main Wing gently angled (-0.07 rad)
@@ -34,6 +59,15 @@ export function createSpread2() {
   });
   const rightLower = hm.mount(rightRoot, createPapercraftChimesTierCard("right", "lower"), {
     x: 2.38, z: -0.42, rotY: -0.07, phase: 0.2, stackIdx: 2, foldBackward: true,
+  });
+
+  const polePlayer = createChimePerformerCard("pole");
+  const malletPlayer = createChimePerformerCard("mallet");
+  hm.mount(leftRoot, polePlayer.card, {
+    x: -0.97, z: 0.35, rotY: 0.20, phase: 0.29, stackIdx: 4, foldBackward: false,
+  });
+  hm.mount(rightRoot, malletPlayer.card, {
+    x: 0.96, z: 0.27, rotY: -0.17, phase: 0.33, stackIdx: 4, foldBackward: false,
   });
 
   // ---- ORGANIC, LIVELY MUSEUM FOREGROUND (Varied positions & natural angles!) ----
@@ -87,28 +121,51 @@ export function createSpread2() {
   });
 
   let chimeBounce = 0;
+  let strikeTime = 0;
+  const tiers = [leftUpper, leftMid, leftLower, rightUpper, rightMid, rightLower];
+  const strikes = [
+    { player: polePlayer, tier: leftLower, period: 2.18, offset: 1.1 },
+    { player: malletPlayer, tier: rightMid, period: 1.63, offset: 0.16 },
+  ];
+
   function triggerChimeAnimation() {
     chimeBounce = 2.4;
   }
 
-  function setOpen(openAmount, dt = 0.016) {
+  function setOpen(openAmount, dt = 0.016, outgoingTurn = 0) {
     const t = THREE.MathUtils.clamp(openAmount, 0, 1);
-    const vis = t > 0.01;
+    const vis = t > 0;
     leftRoot.visible = vis;
     rightRoot.visible = vis;
-    hm.update(t);
+    const fold = Math.min(t, THREE.MathUtils.smoothstep(1 - outgoingTurn, 0.27, 1));
+    hm.update(fold);
 
-    const tiers = [leftUpper, leftMid, leftLower, rightUpper, rightMid, rightLower];
-    if (chimeBounce > 0 && t > 0.85) {
-      chimeBounce = Math.max(0, chimeBounce - dt);
-      tiers.forEach((item, idx) => {
-        item.hinge.rotation.z =
-          Math.sin(chimeBounce * 18 + idx * 0.7) * (chimeBounce / 2.4) * 0.028;
-      });
-    } else {
-      tiers.forEach((item) => {
-        item.hinge.rotation.z = 0;
-      });
+    noteTime += dt;
+    const emerge = THREE.MathUtils.smoothstep(fold, 0, 0.97);
+    for (const { card, x, y, phase } of notes) {
+      const wave = noteTime * 1.55 + phase;
+      card.position.x = x + Math.sin(wave * 0.78) * 0.085;
+      card.position.y = (y + Math.sin(wave) * 0.1) * emerge;
+      card.rotation.z = Math.cos(wave) * 0.15;
+      card.rotation.x = -(1 - emerge) * Math.PI / 2;
+      card.scale.setScalar(emerge);
+    }
+
+    const playing = THREE.MathUtils.smoothstep(t, 0.94, 1);
+    if (t > 0.94) strikeTime += dt * playing;
+    chimeBounce = Math.max(0, chimeBounce - dt);
+    tiers.forEach((item, idx) => {
+      item.hinge.rotation.z =
+        Math.sin(chimeBounce * 18 + idx * 0.7) * (chimeBounce / 2.4) * 0.028 * playing;
+    });
+    for (const { player, tier, period, offset } of strikes) {
+      const phase = ((strikeTime + offset) % period) / period;
+      const back = THREE.MathUtils.smoothstep(phase, 0.10, 0.63);
+      const swing = THREE.MathUtils.smoothstep(phase, 0.63, 0.78);
+      player.setStroke(back * (1 - swing) * playing);
+      const vibration = Math.max(0, phase - 0.78) * period;
+      tier.hinge.rotation.z +=
+        Math.sin(vibration * 38) * Math.exp(-vibration * 11) * 0.016 * playing;
     }
   }
 

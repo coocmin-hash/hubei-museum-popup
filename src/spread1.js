@@ -13,6 +13,7 @@ import {
   createPaperCloudOnStick,
   createPaperCrane,
   createSignpost,
+  createMuseumStele,
 } from "./paper3d.js";
 import { createHingeManager, createPaperTouristCard } from "./paperCard.js";
 
@@ -32,7 +33,7 @@ export function createSpread1() {
   const hotspots = [];
   const animatedCranes = [];
 
-  const mount = (parent, obj, x, z, rotY = 0, phase = 0) => {
+  const mount = (parent, obj, x, z, rotY = 0, phase = 0, floorPiece = false) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, 0.01, z);
     pivot.rotation.y = rotY;
@@ -43,14 +44,16 @@ export function createSpread1() {
       if (c.isMesh && c.userData.hotspot) hotspots.push(c);
     });
 
-    const item = { pivot, phase, cur: 1, vel: 0 };
+    const item = { pivot, phase, floorPiece, cur: 1, vel: 0 };
     popItems.push(item);
     return pivot;
   };
 
   // --- 0. Background Folded Mountains + Floating Sun, Clouds & Chu Cranes on Sticks ---
-  mount(leftRoot, createPaperMountains("left"), 0, -2.55, 0, 0.04);
-  mount(rightRoot, createPaperMountains("right"), 0, -2.55, 0, 0.04);
+  const mountainMounts = [
+    mount(leftRoot, createPaperMountains("left"), 0, -2.55, 0, 0.04),
+    mount(rightRoot, createPaperMountains("right"), 0, -2.55, 0, 0.04),
+  ];
 
   mount(leftRoot, createPaperSunOnStick(3.05), -1.95, -2.45, 0, 0.12);
   mount(leftRoot, createPaperCloudOnStick(2.2, 0.85), -3.55, -2.25, 0, 0.16);
@@ -75,8 +78,8 @@ export function createSpread1() {
   mount(rightRoot, createNorthPavilion3D("right"), 0, -0.05, 0, 0.06);
 
   // --- 3. FRONT ALONG SPINE: CIRCULAR WATER POOL + 3D CROSS-BRIDGE (十字小桥) ---
-  mount(leftRoot, createCrossBridgeHalf3D("left"), 0, 1.75, 0, 0.14);
-  mount(rightRoot, createCrossBridgeHalf3D("right"), 0, 1.75, 0, 0.14);
+  mount(leftRoot, createCrossBridgeHalf3D("left"), 0, 1.75, 0, 0.14, true);
+  mount(rightRoot, createCrossBridgeHalf3D("right"), 0, 1.75, 0, 0.14, true);
 
   // --- 4. FLANKING WEST & EAST PAVILIONS (东馆·楚文化馆 on the left & 西馆·编钟馆 on the right: viewer faces south from the North Pavilion) ---
   mount(leftRoot, createSidePavilion3D("east"), -2.75, 1.18, 0.24, 0.1);
@@ -123,7 +126,8 @@ export function createSpread1() {
   });
 
   // Signature Atlas Wooden Signpost on bottom-right!
-  mount(rightRoot, createSignpost("湖博广场"), 3.45, 2.12, -0.22, 0.22);
+  mount(rightRoot, createSignpost("湖博北广场"), 3.45, 2.12, -0.22, 0.22);
+  mount(leftRoot, createMuseumStele(), -1.32, 2.64, 0, 0.22);
 
   // Tiny paper visitors strolling around the front plaza & cross-bridge pool
   const hm = createHingeManager();
@@ -144,7 +148,8 @@ export function createSpread1() {
 
   let animTime = 0;
   function update(dt, openFrac, instant = false) {
-    const vis = openFrac > 0.015;
+    const pack = THREE.MathUtils.smoothstep(openFrac, 0, 0.22);
+    const vis = pack > 0;
     leftRoot.visible = vis;
     rightRoot.visible = vis;
     if (!vis) return;
@@ -155,7 +160,7 @@ export function createSpread1() {
       const start = 0.04 + item.phase * 0.45;
       const u = THREE.MathUtils.clamp((openFrac - start) / (0.96 - start), 0, 1);
       const target = u * u * (3 - 2 * u);
-      if (instant || dt <= 0) {
+      if (instant || dt <= 0 || target < item.cur) {
         item.cur = target;
         item.vel = 0;
       } else {
@@ -164,14 +169,16 @@ export function createSpread1() {
         item.cur = Math.max(0, item.cur + item.vel * dt);
       }
       const s = Math.max(0.001, item.cur);
-      item.pivot.scale.y = s;
-      item.pivot.rotation.x = -(1 - Math.min(1, s)) * 0.52;
+      item.pivot.scale.set(pack, s * pack, pack);
+      const inward = item.pivot.position.z < 0 ? 1 : -1;
+      item.pivot.rotation.x = item.floorPiece ? 0 : inward * (1 - Math.min(1, s)) * 0.52;
     }
+    for (const mountain of mountainMounts) mountain.position.z = THREE.MathUtils.lerp(-2.2, -2.55, pack);
 
     // Gentle floating crane motion
     animatedCranes.forEach((c) => {
-      c.obj.visible = openFrac > 0.4;
-      c.obj.position.y = c.baseY + Math.sin(animTime * 2.1 + c.phase) * 0.09;
+      c.obj.scale.setScalar(openFrac);
+      c.obj.position.y = (c.baseY + Math.sin(animTime * 2.1 + c.phase) * 0.09) * openFrac;
       c.obj.rotation.z = Math.sin(animTime * 2.1 + c.phase) * 0.08;
     });
   }

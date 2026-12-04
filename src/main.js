@@ -14,6 +14,7 @@ import { createSpread1 } from "./spread1.js";
 import { createSpread2 } from "./spread2.js";
 import { createSpread3 } from "./spread3.js";
 import { createSpread4 } from "./spread4.js";
+import { createLeafClearance } from "./leafClearance.js";
 import { sound } from "./audio.js";
 
 await Promise.race([
@@ -29,10 +30,10 @@ const DETAILS = {
     era: "湖博 · 北馆（综合馆）",
     title: "北馆 · 楚式高台建筑群",
     subtitle: "仿楚国高台大屋顶 · 一主两翼中轴格局",
-    desc: "湖北省博物馆（简称“湖博”）北馆采用传统楚式“高台大屋顶”重檐庑殿顶建筑格局，深蓝色琉璃瓦庄重恢宏。常设《荆楚百年英杰》及专题特展，前方紧邻十字小桥圆形水池广场，后方与南馆纵向贯通。",
+    desc: "湖北省博物馆（简称“湖博”）北馆采用传统楚式“高台大屋顶”重檐庑殿顶建筑格局，深蓝色琉璃瓦庄重恢宏。常设《极目楚天》《荆楚百年英杰》及专题特展，前方紧邻十字小桥圆形水池广场，后方与南馆纵向贯通。",
     specs: [
       { k: "建筑风格", v: "仿楚高台重檐庑殿顶" },
-      { k: "常设展览", v: "荆楚百年英杰 · 专题特展" },
+      { k: "常设展览", v: "极目楚天 · 荆楚百年英杰 · 专题特展" },
       { k: "空间轴线", v: "南馆 → 北馆 → 十字桥广场" },
       { k: "地理位置", v: "武汉东湖风景区西岸" },
     ],
@@ -45,7 +46,7 @@ const DETAILS = {
     desc: "2021年12月全面开放的湖博三期新馆（南主馆），位于北馆中轴纵深后侧，以现代极简石材大悬挑呼应古典飞檐。馆内集中呈现《曾侯乙》《越王勾践剑》《曾世家》《楚国八百年》《梁庄王珍藏》等核心大展。",
     specs: [
       { k: "建筑特色", v: "现代极简石材悬挑" },
-      { k: "重点大展", v: "曾侯乙 · 越王勾践剑 · 楚国八百年" },
+      { k: "重点大展", v: "曾侯乙 · 越王勾践剑 · 楚国八百年 · 梁庄王" },
       { k: "开放年份", v: "2021年12月三期新馆开放" },
       { k: "空间衔接", v: "纵向贯通北馆 · 临瞰东湖" },
     ],
@@ -66,12 +67,12 @@ const DETAILS = {
   },
   east: {
     era: "湖博 · 东馆（原楚文化馆）",
-    title: "东馆 · 楚文化馆",
+    title: "东馆 · 少儿馆",
     subtitle: "广场东侧对称楚式蓝瓦展馆 · 常设《永远的三峡》",
     desc: "位于北馆前广场东侧，与西馆遥相呼应，同为蓝瓦白檐楚风仿古建筑。馆内一楼常设《永远的三峡》大型专题展，系统呈现三峡地区远古巴楚至近代的文明脉络与考古珍品，并配套湖博文创空间。",
     specs: [
       { k: "场馆位置", v: "北馆前广场东侧" },
-      { k: "常设大展", v: "《永远的三峡》专题展" },
+      { k: "常设大展", v: "《小小考古学家》 · 《永远的三峡》专题展" },
       { k: "建筑呼应", v: "与西馆对称拱卫中轴广场" },
       { k: "配套空间", v: "专题展陈 · 湖博文创" },
     ],
@@ -147,12 +148,20 @@ const HOTSPOT_LABELS = {
 // Three.js Scene — 1:1 "The Folded Atlas" Crisp Forest Studio!
 // =========================================================
 const container = document.getElementById("canvas-wrap");
+const touchLayout = window.matchMedia("(any-pointer: coarse)");
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b3026);
 scene.fog = new THREE.Fog(0x1b3026, 26, 52);
 
+function cameraFov() {
+  if (!touchLayout.matches) return 30;
+  const aspect = window.innerWidth / window.innerHeight;
+  const fitWidth = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(21)) / aspect);
+  return Math.max(window.innerHeight <= 540 ? 38 : 33, THREE.MathUtils.radToDeg(fitWidth));
+}
+
 const camera = new THREE.PerspectiveCamera(
-  30,
+  cameraFov(),
   window.innerWidth / window.innerHeight,
   0.1,
   100
@@ -193,7 +202,8 @@ scene.add(hemiLight);
 const keyLight = new THREE.DirectionalLight(0xfff1d2, 1.62);
 keyLight.position.set(7.5, 13.5, 9.0);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
+const shadowSize = touchLayout.matches ? 1024 : 2048;
+keyLight.shadow.mapSize.set(shadowSize, shadowSize);
 keyLight.shadow.camera.left = -9;
 keyLight.shadow.camera.right = 9;
 keyLight.shadow.camera.top = 9;
@@ -228,7 +238,10 @@ const RIGHT_BLOCK_H = 0.44;
 const LEFT_BLOCK_H = 0.36;
 
 await Promise.race([
-  document.fonts.ready,
+  Promise.allSettled([
+    document.fonts.ready,
+    document.fonts.load('700 32px "Noto Serif SC"', "湖博北广场湖北省博物館"),
+  ]),
   new Promise((r) => setTimeout(r, 1500)),
 ]);
 
@@ -243,7 +256,8 @@ const s1RightTex = createAtlasPage1Texture("right");
 
 const s2LeftTex = createAtlasGalleryPageTexture("left", {
   plate: "02",
-  label: "ZENG HOUYI CHIMES · 曾侯乙编钟",
+  label: "曾侯乙编钟",
+  ornament: "chimes",
   floorColor: "#ded4bf",
   carpetColor: "#8e2624",
   accentLine: "#dfb868",
@@ -251,7 +265,8 @@ const s2LeftTex = createAtlasGalleryPageTexture("left", {
 });
 const s2RightTex = createAtlasGalleryPageTexture("right", {
   plate: "02",
-  label: "ZENG HOUYI CHIMES · 曾侯乙编钟",
+  label: "曾侯乙编钟",
+  ornament: "chimes",
   floorColor: "#ded4bf",
   carpetColor: "#8e2624",
   accentLine: "#dfb868",
@@ -260,7 +275,8 @@ const s2RightTex = createAtlasGalleryPageTexture("right", {
 
 const s3LeftTex = createAtlasGalleryPageTexture("left", {
   plate: "03",
-  label: "SWORD OF GOUJIAN · 越王勾践剑",
+  label: "越王勾践剑",
+  ornament: "sword",
   floorColor: "#dcd6c8",
   carpetColor: "#424a4c",
   accentLine: "#d8b460",
@@ -268,7 +284,8 @@ const s3LeftTex = createAtlasGalleryPageTexture("left", {
 });
 const s3RightTex = createAtlasGalleryPageTexture("right", {
   plate: "03",
-  label: "SWORD OF GOUJIAN · 越王勾践剑",
+  label: "越王勾践剑",
+  ornament: "sword",
   floorColor: "#dcd6c8",
   carpetColor: "#424a4c",
   accentLine: "#d8b460",
@@ -277,7 +294,8 @@ const s3RightTex = createAtlasGalleryPageTexture("right", {
 
 const s4LeftTex = createAtlasGalleryPageTexture("left", {
   plate: "04",
-  label: "YUAN MEIPING VASE · 元青花四爱图梅瓶",
+  label: "元青花四爱图梅瓶",
+  ornament: "vase",
   floorColor: "#e8e4da",
   carpetColor: "#b5b0a6",
   accentLine: "#2e5488",
@@ -285,7 +303,8 @@ const s4LeftTex = createAtlasGalleryPageTexture("left", {
 });
 const s4RightTex = createAtlasGalleryPageTexture("right", {
   plate: "04",
-  label: "YUAN MEIPING VASE · 元青花四爱图梅瓶",
+  label: "元青花四爱图梅瓶",
+  ornament: "vase",
   floorColor: "#e8e4da",
   carpetColor: "#b5b0a6",
   accentLine: "#2e5488",
@@ -404,14 +423,47 @@ function createFlexibleLeaf(topTex, bottomTex) {
       const by = basePos[i * 3 + 1];
       const bz = basePos[i * 3 + 2];
       const u = bx / PAGE_W;
-      const bendY = Math.sin(u * Math.PI) * archAmp * (1 - 0.15 * Math.abs(bz / (PAGE_H / 2)));
+      const bendY = Math.sin(u * Math.PI) * archAmp * 0.85;
       pos.setXYZ(i, bx, by + bendY, bz);
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
   }
 
-  return { pivot, mesh, topAnchor, bottomAnchor, applyCurl };
+  function sampleCurl(x) {
+    const u = THREE.MathUtils.clamp(x / PAGE_W, 0, 1) * LEAF_SEGS;
+    const i = Math.min(Math.floor(u), LEAF_SEGS - 1);
+    const y0 = Math.sin(i * Math.PI / LEAF_SEGS) * lastCurl * 0.85;
+    const y1 = Math.sin((i + 1) * Math.PI / LEAF_SEGS) * lastCurl * 0.85;
+    return {
+      y: THREE.MathUtils.lerp(y0, y1, u - i),
+      slope: (y1 - y0) * LEAF_SEGS / PAGE_W,
+    };
+  }
+
+  const surfaceMounts = [];
+  function attach(root, face) {
+    (face === 1 ? topAnchor : bottomAnchor).add(root);
+    for (const item of [...root.children]) {
+      if (item.userData.spineLinkage) continue;
+      const mount = new THREE.Group();
+      root.add(mount);
+      mount.add(item);
+      surfaceMounts.push({ mount, item, face });
+    }
+  }
+
+  function updateSurfaceMounts() {
+    for (const { mount, item, face } of surfaceMounts) {
+      const x = item.position.x;
+      const { y, slope } = sampleCurl(x * face);
+      const tilt = Math.atan(slope);
+      mount.rotation.z = tilt;
+      mount.position.set(x * (1 - Math.cos(tilt)), face * y - x * Math.sin(tilt), 0);
+    }
+  }
+
+  return { pivot, mesh, attach, applyCurl, sampleCurl, updateSurfaceMounts, get curl() { return lastCurl * 0.85; } };
 }
 
 const leaf3 = createFlexibleLeaf(s3RightTex, s4LeftTex);
@@ -460,30 +512,43 @@ const BOOK_DRAG_MESHES = [
 // Mount Spreads 1, 2, 3, 4
 const spread1 = createSpread1();
 spread1LeftAnchor.add(spread1.leftRoot);
-leaf1.topAnchor.add(spread1.rightRoot);
+leaf1.attach(spread1.rightRoot, 1);
 
 const spread2 = createSpread2(textureLoader);
-leaf1.bottomAnchor.add(spread2.leftRoot);
-leaf2.topAnchor.add(spread2.rightRoot);
+leaf1.attach(spread2.leftRoot, -1);
+leaf2.attach(spread2.rightRoot, 1);
 
 const spread3 = createSpread3(textureLoader);
-leaf2.bottomAnchor.add(spread3.leftRoot);
-leaf3.topAnchor.add(spread3.rightRoot);
+leaf2.attach(spread3.leftRoot, -1);
+leaf3.attach(spread3.rightRoot, 1);
 
 const spread4 = createSpread4(textureLoader);
-leaf3.bottomAnchor.add(spread4.leftRoot);
+leaf3.attach(spread4.leftRoot, -1);
 spread4RightAnchor.add(spread4.rightRoot);
 
+const coverFace = { pivot: coverPivot, curl: 0, face: -1, offset: -COVER_BOARD_T / 2 - LEFT_BLOCK_H };
+const backFace = { pivot: bookGroup, curl: 0, face: 1, offset: 0 };
+const flexibleFace = (leaf, face) => ({ pivot: leaf.pivot, get curl() { return leaf.curl; }, face, offset: face * 0.016 });
+const spreadFaces = [0, 1, 2, 3].map((index) => [
+  coverFace,
+  ...[leaf1, leaf2, leaf3].map((leaf, i) => flexibleFace(leaf, i < index ? -1 : 1)),
+  backFace,
+]);
+const clearance = [spread1, spread2, spread3, spread4].map(({ leftRoot, rightRoot }, i) =>
+  createLeafClearance([leftRoot, rightRoot], PAGE_W, PAGE_H, LEAF_SEGS, spreadFaces[i])
+);
+const bookInverse = new THREE.Matrix4();
+
 // =========================================================
-// State & Physics (Default right into PLATE 01 = 1:1 frame_01.png!)
+// State & Physics
 // =========================================================
-let bookProgress = 1.0;
-let targetProgress = 1.0;
+let bookProgress = 0;
+let targetProgress = bookProgress;
 let dragVelocity = 0.0;
 let pageFlex = 0.0;
 let isDraggingPage = false;
 
-let camGoal = { pos: HERO_CAM.pos.clone(), target: HERO_CAM.target.clone(), active: false };
+let camGoal = { pos: COVER_CAM.pos.clone(), target: COVER_CAM.target.clone(), active: false };
 
 function moveCamera(preset) {
   const c = preset === "cover" ? COVER_CAM : HERO_CAM;
@@ -510,27 +575,38 @@ function applyBookKinematics(progress, dt = 0.016, instant = false) {
   const openY = THREE.MathUtils.lerp(-0.294, -0.47, Math.pow(leaf1T, 0.7));
   coverPivot.position.y = THREE.MathUtils.lerp(0.56, openY, leaf0T);
   leaf1.pivot.position.y = THREE.MathUtils.lerp(0.105, 0.024, leaf1T);
-  leaf2.pivot.position.y = THREE.MathUtils.lerp(0.064, 0.068, leaf2T);
-  leaf3.pivot.position.y = THREE.MathUtils.lerp(0.024, 0.112, leaf3T);
+  const swordPackingClearance = 0.032;
+  leaf2.pivot.position.y = THREE.MathUtils.lerp(0.064, 0.068, leaf2T)
+    + swordPackingClearance * (1 - THREE.MathUtils.smoothstep(leaf2T, 0, 0.12));
+  leaf3.pivot.position.y = THREE.MathUtils.lerp(0.024, 0.112, leaf3T)
+    + swordPackingClearance * THREE.MathUtils.smoothstep(leaf3T, 0.88, 1);
 
-  // Physical pop-up fold curves: as soon as a page begins turning (outT > 0),
-  // every element's independent hinge IMMEDIATELY begins closing flat onto the paper!
-  const spreadOpen = (inT, outT) => {
-    const opening = THREE.MathUtils.clamp((inT - 0.16) / 0.84, 0, 1);
-    const closing = THREE.MathUtils.clamp(1 - outT * 1.85, 0, 1);
-    return Math.min(opening, closing);
-  };
+  const spreadOpen = (inT, outT) => Math.min(inT, 1 - outT);
   const spread1Open = spreadOpen(leaf0T, leaf1T);
   const spread2Open = spreadOpen(leaf1T, leaf2T);
   const spread3Open = spreadOpen(leaf2T, leaf3T);
   const spread4Open = spreadOpen(leaf3T, 0);
 
   spread1.update(dt, spread1Open, instant);
-  spread2.setOpen(spread2Open, dt);
-  spread3.setOpen(spread3Open);
+  spread2.setOpen(spread2Open, dt, leaf2T);
+  spread3.setOpen(spread3Open, leaf2.sampleCurl);
   spread4.setOpen(spread4Open);
 
+  leaf1.updateSurfaceMounts();
+  leaf2.updateSurfaceMounts();
+  leaf3.updateSurfaceMounts();
+
   bookGroup.position.x = -(PAGE_W / 2) * (1 - leaf0T);
+  const turningLeaf = Number.isInteger(p) ? null : Math.floor(p);
+  const leftEdge = Math.min(0, Math.cos(leaf0T * Math.PI)) * PAGE_W;
+  bookGroup.updateWorldMatrix(true, false);
+  bookInverse.copy(bookGroup.matrixWorld).invert();
+  if (turningLeaf !== null) {
+    for (const pivot of [coverPivot, leaf1.pivot, leaf2.pivot, leaf3.pivot]) pivot.updateWorldMatrix(false, false);
+  }
+  [spread1Open, spread2Open, spread3Open, spread4Open].forEach((open, i) =>
+    clearance[i].update(open > 0, bookInverse, leftEdge, turningLeaf)
+  );
 }
 
 // =========================================================
@@ -579,7 +655,7 @@ function syncUI(p) {
     } else if (nearest === 1) {
       turnCounter.textContent = "01 / 04";
       chapterEyebrow.textContent = "CHAPTER 01 / 04 · 湖博四馆";
-      chapterTitle.textContent = "南北主馆与十字桥";
+      chapterTitle.textContent = "南北主馆";
       chapterPlace.textContent = "东湖之滨 · 湖北省博物馆";
       chapterTip.textContent = "左右拖拽书页翻页，或点击建筑查看介绍。";
       storyText.textContent = "南馆、北馆沿中轴纵向贯通，东西两馆拱卫汉白玉十字小桥与圆形水池。";
@@ -666,6 +742,7 @@ function triggerWobble(obj) {
   if (!key) return;
   const roots = new Set(ALL_HOTSPOTS.map(hotspotRootOf).filter((r) => r.userData.hotspotRoot === key));
   roots.forEach((root) => {
+    if (root.userData.suppressWobble) return;
     const w = wobbles.get(root);
     if (w) w.t = 0;
     else wobbles.set(root, { t: 0, rotX: root.rotation.x, rotZ: root.rotation.z, scaleY: root.scale.y, seed: Math.random() * 6 });
@@ -689,7 +766,32 @@ function updateWobbles(dt) {
   });
 }
 
+function updateCameraProjection() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  camera.aspect = width / height;
+  camera.fov = cameraFov();
+  camera.clearViewOffset();
+  if (touchLayout.matches && modal.classList.contains("open")) {
+    detailCard.style.removeProperty("left");
+    detailCard.style.removeProperty("top");
+    const sheet = detailCard.getBoundingClientRect();
+    const top = document.querySelector(".brand-bar").getBoundingClientRect().bottom + 12;
+    if (width > height && height <= 540) {
+      const scale = Math.min(1, (sheet.left - 16) / (height * 1.18));
+      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / scale));
+      camera.setViewOffset(width, height, (width - sheet.left) / 2, -top / 4, width, height);
+    } else {
+      const scale = Math.min(1, (sheet.top - top) / (height * 0.46));
+      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / scale));
+      camera.setViewOffset(width, height, 0, (height - sheet.top - top) / 2, width, height);
+    }
+  }
+  camera.updateProjectionMatrix();
+}
+
 function updateAnchoredPopoverPos() {
+  if (touchLayout.matches) return;
   if (!modal.classList.contains("open") || !activeDetailObj) return;
   _box3.setFromObject(activeDetailObj);
   if (_box3.isEmpty()) return;
@@ -753,13 +855,22 @@ function openDetail(id, clickedObj = null) {
     .join("");
   btnPlayChime.classList.toggle("show", Boolean(data.hasChimeAudio));
   modal.classList.add("open");
+  document.body.classList.add("showing-detail");
+  if (touchLayout.matches) updateCameraProjection();
   updateAnchoredPopoverPos();
 }
 
 function closeDetail() {
+  if (!modal.classList.contains("open")) return;
   modal.classList.remove("open");
+  document.body.classList.remove("showing-detail");
   activeDetailObj = null;
+  if (touchLayout.matches) updateCameraProjection();
 }
+
+new ResizeObserver(() => {
+  if (touchLayout.matches && modal.classList.contains("open")) updateCameraProjection();
+}).observe(detailCard);
 
 document.getElementById("detail-close").addEventListener("click", closeDetail);
 btnPlayChime.addEventListener("click", () => {
@@ -859,6 +970,9 @@ let lastDragX = 0;
 let lastDragTime = 0;
 let pointerDownOnBook = false;
 let dragStarted = false;
+const touchPointers = new Set();
+let touchBook = false;
+let multiTouch = false;
 
 function updatePointerNDC(e) {
   const rect = renderer.domElement.getBoundingClientRect();
@@ -870,13 +984,19 @@ function getInteractiveTargets() {
   if (bookProgress < 0.15) return [frontCoverMesh];
   if (bookProgress >= 0.4 && bookProgress <= 1.45) return spread1.hotspots;
   if (bookProgress > 1.45 && bookProgress <= 2.45) return spread2.hotspots;
-  if (bookProgress > 2.45 && bookProgress <= 3.45) return spread3.hotspots;
+  if (bookProgress > 2.45 && bookProgress <= 3.45) {
+    return spread3.hotspots.filter((mesh) => {
+      for (let node = mesh; node; node = node.parent) {
+        if (!node.visible) return false;
+      }
+      return true;
+    });
+  }
   if (bookProgress > 3.45) return spread4.hotspots;
   return [];
 }
 
-renderer.domElement.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0) return;
+function startPointer(e) {
   downPos = { x: e.clientX, y: e.clientY };
   lastDragX = e.clientX;
   lastDragTime = performance.now();
@@ -886,43 +1006,51 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects([...BOOK_DRAG_MESHES, ...getInteractiveTargets()], false);
   pointerDownOnBook = hits.length > 0;
-});
+}
 
-renderer.domElement.addEventListener("pointermove", (e) => {
-  if (pointerDownOnBook && (e.buttons & 1)) {
-    const totalDx = e.clientX - downPos.x;
-    const totalDy = e.clientY - downPos.y;
-    if (!dragStarted && Math.hypot(totalDx, totalDy) > 7) {
-      if (Math.abs(totalDx) >= Math.abs(totalDy) * 0.78) {
-        dragStarted = true;
-        isDraggingPage = true;
-        controls.enabled = false;
-        camGoal.active = false;
-        hoverTag.classList.remove("visible");
-        closeDetail();
-        mapDrawer.classList.remove("open");
-        renderer.domElement.style.cursor = "grabbing";
-      } else {
-        pointerDownOnBook = false;
-      }
-    }
-
-    if (isDraggingPage) {
-      const now = performance.now();
-      const dtMs = Math.max(8, now - lastDragTime);
-      const dx = e.clientX - lastDragX;
-      const dProgress = -dx / Math.max(260, window.innerWidth * 0.34);
-      bookProgress = THREE.MathUtils.clamp(bookProgress + dProgress, 0, 4);
-      targetProgress = bookProgress;
-      dragVelocity = THREE.MathUtils.lerp(dragVelocity, (dProgress / dtMs) * 1000, 0.55);
-      pageFlex = THREE.MathUtils.clamp(dragVelocity * 0.22, -0.35, 0.35);
-      syncUI(bookProgress);
-      lastDragX = e.clientX;
-      lastDragTime = now;
-      return;
+function dragPage(e) {
+  const totalDx = e.clientX - downPos.x;
+  const totalDy = e.clientY - downPos.y;
+  if (!dragStarted && Math.hypot(totalDx, totalDy) > 7) {
+    if (Math.abs(totalDx) >= Math.abs(totalDy) * 0.78) {
+      dragStarted = true;
+      isDraggingPage = true;
+      if (e.pointerType !== "touch") controls.enabled = false;
+      camGoal.active = false;
+      hoverTag.classList.remove("visible");
+      closeDetail();
+      mapDrawer.classList.remove("open");
+      renderer.domElement.style.cursor = "grabbing";
+    } else {
+      pointerDownOnBook = false;
     }
   }
 
+  if (!isDraggingPage) return false;
+  const now = performance.now();
+  const dtMs = Math.max(8, now - lastDragTime);
+  const dx = e.clientX - lastDragX;
+  const dragWidth = e.pointerType === "touch"
+    ? Math.min(window.innerWidth * 0.58, window.innerHeight * 0.64)
+    : Math.max(260, window.innerWidth * 0.34);
+  const dProgress = -dx / dragWidth;
+  bookProgress = THREE.MathUtils.clamp(bookProgress + dProgress, 0, 4);
+  targetProgress = bookProgress;
+  dragVelocity = THREE.MathUtils.lerp(dragVelocity, (dProgress / dtMs) * 1000, 0.55);
+  pageFlex = THREE.MathUtils.clamp(dragVelocity * 0.22, -0.35, 0.35);
+  syncUI(bookProgress);
+  lastDragX = e.clientX;
+  lastDragTime = now;
+  return true;
+}
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch" && e.button === 0) startPointer(e);
+});
+
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch") return;
+  if (pointerDownOnBook && (e.buttons & 1) && dragPage(e)) return;
   updatePointerNDC(e);
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(getInteractiveTargets(), false);
@@ -942,18 +1070,25 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   }
 });
 
-window.addEventListener("pointerup", (e) => {
+function finishPointer(e, cancelled = false) {
   if (isDraggingPage) {
     isDraggingPage = false;
     pointerDownOnBook = false;
     controls.enabled = true;
     renderer.domElement.style.cursor = "grab";
 
-    if (Math.abs(dragVelocity) > 0.65) {
+    if (cancelled) {
+      targetProgress = Math.round(bookProgress);
+      dragVelocity = 0;
+    } else if (Math.abs(dragVelocity) > 0.65) {
       const targetSnap = dragVelocity > 0 ? Math.ceil(bookProgress - 0.05) : Math.floor(bookProgress + 0.05);
       targetProgress = THREE.MathUtils.clamp(targetSnap, 0, 4);
       sound.playPageFlip();
       moveCamera(targetProgress < 0.15 ? "cover" : "hero");
+    } else if (e.pointerType === "touch") {
+      targetProgress = Math.round(THREE.MathUtils.clamp(bookProgress + dragVelocity * 0.14, 0, 4));
+      if (targetProgress !== bookProgress) sound.playPageFlip();
+      moveCamera(targetProgress === 0 ? "cover" : "hero");
     } else {
       const coast = THREE.MathUtils.clamp(bookProgress + dragVelocity * 0.14, 0, 4);
       const nearestInt = Math.round(coast);
@@ -964,7 +1099,7 @@ window.addEventListener("pointerup", (e) => {
   }
 
   pointerDownOnBook = false;
-  if (e.target !== renderer.domElement) return;
+  if (cancelled || e.target !== renderer.domElement) return;
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
 
   updatePointerNDC(e);
@@ -981,22 +1116,57 @@ window.addEventListener("pointerup", (e) => {
     closeDetail();
     mapDrawer.classList.remove("open");
   }
-});
+}
 
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  touchPointers.add(e.pointerId);
+  if (touchPointers.size === 1) {
+    startPointer(e);
+    touchBook = pointerDownOnBook;
+  } else {
+    multiTouch = true;
+    finishPointer(e, true);
+  }
+}, true);
+
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "touch" || multiTouch || !touchBook || !touchPointers.has(e.pointerId)) return;
+  e.stopImmediatePropagation();
+  if (pointerDownOnBook) dragPage(e);
+}, true);
+
+function releasePointer(e) {
+  if (e.pointerType !== "touch") {
+    finishPointer(e, e.type === "pointercancel");
+    return;
+  }
+  if (!touchPointers.delete(e.pointerId)) return;
+  if (!multiTouch) finishPointer(e, e.type === "pointercancel");
+  if (!touchPointers.size) {
+    multiTouch = false;
+    touchBook = false;
+  }
+}
+
+window.addEventListener("pointerup", releasePointer);
+window.addEventListener("pointercancel", releasePointer);
+
+function resizeViewport() {
+  updateCameraProjection();
   renderer.setSize(window.innerWidth, window.innerHeight);
   updateAnchoredPopoverPos();
-});
+}
+window.addEventListener("resize", resizeViewport);
+touchLayout.addEventListener("change", resizeViewport);
 
 // =========================================================
 // Initial Pose & Render Loop
 // =========================================================
-applyBookKinematics(1.0, 0, true);
-syncUI(1.0);
-camera.position.copy(HERO_CAM.pos);
-controls.target.copy(HERO_CAM.target);
+applyBookKinematics(bookProgress, 0, true);
+syncUI(bookProgress);
+camera.position.copy(COVER_CAM.pos);
+controls.target.copy(COVER_CAM.target);
 controls.update();
 
 const clock = new THREE.Clock();

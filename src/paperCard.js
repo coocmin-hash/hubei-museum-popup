@@ -23,6 +23,7 @@ export function createThickCardstock(tex, w, h, {
   backColor = 0xede2cc,
   alphaTest = 0.32,
   borderScale = 1.03,
+  alignBackPrint = false,
 } = {}) {
   const g = new THREE.Group();
   const bump = getPaperGrainBump();
@@ -82,6 +83,10 @@ export function createThickCardstock(tex, w, h, {
     bumpScale: 0.016,
   });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), backMat);
+  if (alignBackPrint) {
+    const uv = back.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  }
   back.rotation.y = Math.PI;
   back.position.set(0, h / 2, -thickness * 0.5 - 0.003);
   back.receiveShadow = true;
@@ -118,6 +123,7 @@ export function createHingeManager() {
     stackIdx = 0, // tiny Y offset so flat-folded cards never z-fight!
     foldBackward = true, // true: folds flat toward -Z (back); false: folds toward +Z (front)
     wander = 1, // tourist stroll radius multiplier
+    grounded = false,
   } = {}) {
     const anchor = new THREE.Group();
     anchor.position.set(x, 0.006 + stackIdx * 0.005, z);
@@ -128,14 +134,17 @@ export function createHingeManager() {
     anchor.add(hinge);
     parent.add(anchor);
 
-    const flatAngle = foldBackward ? -Math.PI / 2 + 0.015 : Math.PI / 2 - 0.015;
-    hinges.push({ hinge, phase, flatAngle });
+    const isTourist = Boolean(cardObj.userData.isTourist);
+    const inward = Math.abs(z) > 1.1 ? z > 0 : foldBackward || isTourist;
+    const flatAngle = inward ? -Math.PI / 2 + 0.015 : Math.PI / 2 - 0.015;
+    const openHeight = anchor.position.y;
+    hinges.push({ anchor, hinge, isTourist, grounded, openHeight, phase, flatAngle });
     if (cardObj.userData.isTourist) {
       walkers.push({
         anchor, card: cardObj, baseX: x, baseZ: z, baseRotY: rotY,
         x: 0, z: 0, tx: 0, tz: 0, yaw: 0, bob: 0, roll: 0, step: Math.random() * 6,
         pause: 0.4 + Math.random() * 2.2, seed: Math.random() * 10,
-        speed: (0.11 + Math.random() * 0.07) * Math.max(0.5, wander), wander,
+        speed: (0.11 + Math.random() * 0.07) * Math.max(0.5, wander), wander, grounded,
       });
     }
     return { anchor, hinge };
@@ -194,12 +203,12 @@ export function createHingeManager() {
       w.anchor.position.x = w.baseX + w.x * walkAmt;
       w.anchor.position.z = w.baseZ + w.z * walkAmt;
       w.anchor.rotation.y = w.baseRotY + w.yaw * walkAmt;
-      w.card.position.y = w.bob * walkAmt;
+      w.card.position.y = w.grounded ? 0 : w.bob * walkAmt;
       w.card.rotation.z = w.roll * walkAmt;
     }
   }
 
-  function update(openAmount) {
+  function update(openAmount, pack = THREE.MathUtils.smoothstep(openAmount, 0, 0.22)) {
     const t = THREE.MathUtils.clamp(openAmount, 0, 1);
     if (walkers.length) updateWalkers(t);
     for (const h of hinges) {
@@ -208,6 +217,9 @@ export function createHingeManager() {
       const localT = THREE.MathUtils.clamp((t - start) / (1 - start), 0, 1);
       const lift = hingeFoldCurve(localT);
       h.hinge.rotation.x = THREE.MathUtils.lerp(h.flatAngle, 0, lift);
+      h.hinge.scale.setScalar(pack);
+      if (h.grounded) h.anchor.position.y = 0.006 * pack;
+      else if (h.isTourist) h.anchor.position.y = THREE.MathUtils.lerp(0.016 + h.openHeight * 0.15, h.openHeight, lift);
     }
   }
 
@@ -524,144 +536,6 @@ export function createSwordCradleCard() {
   return createThickCardstock(tex, 3.65, 1.12, { hotspot: "sword", thickness: 0.034 });
 }
 
-// 1:1 Paper Theatre layered backdrop of 越王勾践剑展厅.jpg (curved slate rotunda + warm wood "精湛工艺" wall + right doorway!)
-export function createSwordHallBackCard() {
-  const tex = makeCanvasTex(820, 520, (ctx, w, h) => {
-    const drawShape = () => {
-      ctx.beginPath();
-      ctx.moveTo(20, h - 14);
-      ctx.lineTo(20, 74);
-      ctx.quadraticCurveTo(w / 2, 14, w - 20, 74);
-      ctx.lineTo(w - 20, h - 14);
-      ctx.closePath();
-    };
-    fillWithCreamBorder(ctx, drawShape, () => {
-      // Slate-grey rotunda walls
-      const wallGrad = ctx.createLinearGradient(0, 40, w, h);
-      wallGrad.addColorStop(0, "#4e5557");
-      wallGrad.addColorStop(0.55, "#606668");
-      wallGrad.addColorStop(1, "#484e50");
-      ctx.fillStyle = wallGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Curved ceiling cove & circular track light ring
-      ctx.fillStyle = "#d2ccc0";
-      ctx.beginPath();
-      ctx.ellipse(w / 2, 74, w * 0.46, 56, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#484844";
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.ellipse(w / 2, 72, w * 0.34, 34, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Warm illuminated wood-slat accent wall on left ("精湛工艺"!)
-      const woodGrad = ctx.createLinearGradient(34, 175, 34, 420);
-      woodGrad.addColorStop(0, "#b88248");
-      woodGrad.addColorStop(0.5, "#9c6835");
-      woodGrad.addColorStop(1, "#7c4f26");
-      ctx.fillStyle = woodGrad;
-      ctx.fillRect(36, 172, 260, 260);
-      ctx.strokeStyle = "rgba(65, 38, 16, 0.25)";
-      ctx.lineWidth = 2;
-      for (let wx = 48; wx < 292; wx += 14) {
-        ctx.beginPath();
-        ctx.moveTo(wx, 172);
-        ctx.lineTo(wx, 432);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "#f2dec0";
-      ctx.font = '700 18px "Noto Sans SC", sans-serif';
-      ctx.fillText("精湛工艺", 118, 212);
-      // Dark diagram panel on wood wall
-      ctx.fillStyle = "#222120";
-      ctx.fillRect(52, 226, 228, 134);
-      ctx.fillStyle = "rgba(240, 228, 200, 0.75)";
-      ctx.fillRect(142, 240, 10, 108);
-      for (let i = 0; i < 4; i++) {
-        ctx.fillRect(68, 250 + i * 24, 58, 8);
-        ctx.fillRect(170, 250 + i * 24, 88, 8);
-      }
-
-      // Lit gallery doorway on the right (matching 越王勾践剑展厅.jpg!)
-      const doorGrad = ctx.createLinearGradient(585, 195, 760, 440);
-      doorGrad.addColorStop(0, "#9ab5b5");
-      doorGrad.addColorStop(1, "#6d8586");
-      ctx.fillStyle = doorGrad;
-      ctx.fillRect(592, 185, 164, 255);
-      ctx.fillStyle = "#edf5f2";
-      ctx.fillRect(625, 265, 42, 34);
-      ctx.fillRect(625, 308, 42, 34);
-
-      // Dark slate floor strip at bottom
-      ctx.fillStyle = "#32302d";
-      ctx.fillRect(0, 432, w, 90);
-    }, 16);
-  });
-  return createThickCardstock(tex, 4.15, 2.55, { hotspot: "sword", thickness: 0.036 });
-}
-
-// 1:1 Paper Theatre flat die-cut freestanding glass tower vitrine of 越王勾践剑展厅.jpg!
-export function createSwordTowerCard() {
-  const tex = makeCanvasTex(320, 540, (ctx, w, h) => {
-    const drawShape = () => {
-      ctx.beginPath();
-      ctx.roundRect(42, 18, w - 84, h - 32, 6);
-    };
-    fillWithCreamBorder(ctx, drawShape, () => {
-      // Translucent cool glass tint
-      const g = ctx.createLinearGradient(42, 18, w - 42, h - 14);
-      g.addColorStop(0, "#9ab2b5");
-      g.addColorStop(0.5, "#c9dbdc");
-      g.addColorStop(1, "#829a9e");
-      ctx.fillStyle = g;
-      ctx.fillRect(42, 18, w - 84, h - 32);
-
-      // Diagonal glass reflection highlight
-      ctx.fillStyle = "rgba(255,255,255,0.28)";
-      ctx.beginPath();
-      ctx.moveTo(64, 42);
-      ctx.lineTo(148, 42);
-      ctx.lineTo(86, 360);
-      ctx.lineTo(42, 360);
-      ctx.closePath();
-      ctx.fill();
-
-      // Top dark cap + dark charcoal plinth base
-      ctx.fillStyle = "#222427";
-      ctx.fillRect(42, 18, w - 84, 34);
-      ctx.fillRect(42, h - 146, w - 84, 132);
-      ctx.strokeStyle = "#222427";
-      ctx.lineWidth = 8;
-      ctx.strokeRect(46, 22, w - 92, h - 40);
-
-      // T-stand & glowing miniature 越王勾践剑 inside the tower!
-      ctx.fillStyle = "#242424";
-      ctx.fillRect(w / 2 - 7, 326, 14, 70);
-      ctx.fillRect(w / 2 - 66, 322, 132, 10);
-      // Golden sword silhouette
-      ctx.fillStyle = "#e2bd64";
-      ctx.beginPath();
-      ctx.moveTo(w / 2 - 78, 312);
-      ctx.lineTo(w / 2 + 56, 312);
-      ctx.lineTo(w / 2 + 76, 317);
-      ctx.lineTo(w / 2 + 56, 322);
-      ctx.lineTo(w / 2 - 78, 322);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle vertical "越王勾践剑" glass etching on left glass face (just like the photo!)
-      ctx.fillStyle = "rgba(255,255,255,0.68)";
-      ctx.font = '700 18px "Noto Serif SC", serif';
-      ctx.textAlign = "center";
-      ["越", "王", "勾", "践", "剑"].forEach((ch, idx) => {
-        ctx.fillText(ch, 78, 128 + idx * 24);
-      });
-    }, 12);
-  });
-  return createThickCardstock(tex, 1.15, 1.98, { hotspot: "sword", thickness: 0.032 });
-}
-
 // =========================================================
 // 5. SPREAD 4: VASE PLINTH CARD + REAL VASE HALL PAPER THEATRE CARDS
 // =========================================================
@@ -765,7 +639,40 @@ export function createVaseHallBackCard() {
       ctx.fillRect(20, 444, w - 40, 64);
     }, 16);
   });
-  return createThickCardstock(tex, 4.15, 2.55, { hotspot: "vase", thickness: 0.036 });
+  const card = createThickCardstock(tex, 4.15, 2.55, { hotspot: "vase", thickness: 0.036 });
+  const layers = card.children.filter((mesh) => mesh.geometry.type === "PlaneGeometry").map((mesh) => {
+    const { width, height } = mesh.geometry.parameters;
+    const facing = mesh.rotation.y === 0 ? 1 : -1;
+    mesh.geometry.dispose();
+    mesh.geometry = new THREE.PlaneGeometry(width, height, 2);
+    const positions = mesh.geometry.attributes.position;
+    const uv = mesh.geometry.attributes.uv;
+    const crease = (510 / 820 - 0.5) * width;
+    for (let i = 1; i < positions.count; i += 3) {
+      positions.setX(i, crease * facing);
+      uv.setX(i, 0.5 + crease * facing / width);
+    }
+    mesh.geometry.computeBoundingBox();
+    return { mesh, positions, facing, crease, width };
+  });
+  let lastAngle = -1;
+  function setCrease(open) {
+    const angle = THREE.MathUtils.smoothstep(open, 0.56, 1) * 0.26;
+    if (Math.abs(angle - lastAngle) < 0.0001) return;
+    lastAngle = angle;
+    for (const { mesh, positions, facing, crease, width } of layers) {
+      const reach = width / 2 - crease;
+      for (const i of facing > 0 ? [2, 5] : [0, 3]) {
+        positions.setX(i, (crease + reach * Math.cos(angle)) * facing);
+        positions.setZ(i, reach * Math.sin(angle) * facing);
+      }
+      positions.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+      mesh.geometry.computeBoundingBox();
+      mesh.geometry.computeBoundingSphere();
+    }
+  }
+  return { card, setCrease };
 }
 
 // Hollow die-cut glass tower vitrine: only frame, shelf & plinth are paper, the glass is see-through!
@@ -1017,6 +924,173 @@ function drawBronzeWarriorPillar(ctx, cx, topY, bottomY) {
   // Gold sash & belt detail
   ctx.fillStyle = "#d9b562";
   ctx.fillRect(cx - 16, bottomY - 68, 32, 6);
+}
+
+function performerInk(ctx) {
+  const cream = "#efe1c4";
+  const gold = "#d6ab64";
+  const skin = "#d4a273";
+  ctx.lineJoin = ctx.lineCap = "round";
+  const paint = (shape, fill, edge, width = 4) => {
+    const path = new Path2D(shape);
+    if (edge) {
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = width;
+      ctx.stroke(path);
+    }
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill(path);
+    }
+  };
+  const cut = (shape, fill) => paint(shape, fill, cream, 10);
+  const line = (shape, ink, width) => paint(shape, null, ink, width);
+  return { cut, paint, line, cream, gold, skin };
+}
+
+export function createChimePerformerCard(tool) {
+  const pole = tool === "pole";
+  const malletHeadroom = pole ? 0 : 118;
+  const textureHeight = 420 + malletHeadroom;
+  const width = 1.23;
+  const height = 1.36 * textureHeight / 420;
+  const tex = makeCanvasTex(380, textureHeight, (ctx) => {
+    ctx.translate(0, malletHeadroom);
+    const { cut, paint, line, cream, gold, skin } = performerInk(ctx);
+    const blue = pole ? "#395479" : "#273d5b";
+    if (!pole) {
+      ctx.save();
+      ctx.translate(185, 402);
+      ctx.scale(0.91, 1.12);
+      ctx.translate(-185, -402);
+    }
+
+    cut(pole
+      ? "M130 381 Q120 393 90 393 L86 402 L153 402 L161 384 Z M222 381 Q237 392 265 394 L268 402 L208 402 L199 387 Z"
+      : "M154 381 Q151 391 135 394 L133 402 L175 402 L182 385 Z M208 382 Q220 392 232 394 L234 402 L194 402 L190 386 Z",
+    "#272324");
+    cut(pole
+      ? "M139 221 L227 223 Q241 306 267 383 Q227 402 187 388 Q141 401 105 378 Q134 308 139 221 Z"
+      : "M157 224 L205 224 Q215 293 225 383 Q184 401 137 383 Q147 309 157 224 Z",
+    pole ? "#ba643b" : "#26374f");
+    paint(pole
+      ? "M141 275 L156 287 L145 384 L130 382 Z M178 283 L199 281 L213 388 L192 388 Z M224 264 L239 288 L255 382 L242 386 Z"
+      : "M153 279 L163 285 L155 387 L145 383 Z M187 282 L198 279 L206 389 L193 390 Z",
+    pole ? "#dd8d48" : "#354c6b");
+
+    cut(pole
+      ? "M138 113 Q175 93 212 107 Q239 120 249 151 L224 241 Q237 291 247 354 Q209 365 177 335 Q146 369 116 354 L137 242 Q118 190 116 147 Z"
+      : "M175 116 Q188 112 200 118 Q216 132 217 154 Q210 187 205 228 Q210 287 216 370 Q195 381 182 359 Q159 377 143 360 Q151 287 158 230 L153 151 Q153 129 175 116 Z",
+    blue);
+    line(pole ? "M120 346 Q144 357 177 325 Q211 351 244 345" : "M147 352 Q161 365 182 348 Q199 365 212 362", "#a94f35", 13);
+    line(pole ? "M120 342 Q144 352 177 320 Q211 347 244 341" : "M148 348 Q161 360 182 344 Q199 360 212 358", gold, 2.5);
+
+    ctx.save();
+    if (!pole) {
+      ctx.translate(191, 122);
+      ctx.rotate(-Math.PI / 6);
+      ctx.translate(-191, -122);
+    }
+    const face = pole
+      ? "M124 71 Q139 57 163 70 Q179 84 169 110 L158 125 L143 122 L129 109 L119 100 L124 94 L119 88 Z"
+      : "M169 75 Q190 58 211 74 Q216 77 220 89 L228 97 Q230 100 223 102 L221 112 Q217 124 208 125 Q198 125 193 120 L192 132 L178 129 L181 115 Q169 104 169 75 Z";
+    cut(face, skin);
+    line(pole ? "M125 89 L135 93 M127 106 L135 109 M151 90 Q157 103 148 109" : "M207 89 Q213 88 217 91 M184 94 Q180 102 187 105", "#564039", 2.5);
+    cut(pole
+      ? "M120 86 Q121 63 134 56 L133 40 L160 30 L172 54 Q176 64 172 84 L161 79 Q149 75 120 86 Z"
+      : "M168 112 Q158 109 159 96 Q150 77 165 60 Q148 51 151 35 Q155 20 174 21 Q195 24 191 46 Q212 49 220 70 Q207 68 199 76 Q190 85 181 89 Q172 94 176 107 L173 117 Z",
+    "#292427");
+    if (pole) {
+      line("M145 45 C110 39 121 18 147 27 C171 36 183 18 178 10", cream, 10);
+      line("M145 45 C110 39 121 18 147 27 C171 36 183 18 178 10", "#a53e36", 6);
+      line("M135 54 L165 44", gold, 3);
+    } else {
+      line("M160 44 Q174 48 187 40 M160 78 Q169 58 194 58", "#514043", 3);
+      cut("M173 46 Q155 44 145 40 Q135 35 131 25 L147 29 Q151 37 172 40 Q187 33 198 38 Q207 42 210 49 L198 46 Q189 40 179 46 Z", "#a84837");
+      line("M138 29 Q145 40 172 43 Q191 35 204 46 M184 104 L184 113", gold, 2.6);
+      paint("M181 112 Q184 109 187 112 L184 118 Z", gold);
+      line("M212 111 Q216 112 221 109", "#9b493b", 2.6);
+    }
+    ctx.restore();
+
+    if (pole) {
+      paint("M129 115 L143 111 L180 178 Q199 122 223 108 L236 119 Q208 145 185 198 Q167 189 129 115 Z", "#793f3c", gold, 5);
+      line("M141 121 Q159 158 178 180 M223 120 Q204 135 191 167 M192 164 C209 157 201 150 197 155", gold, 2.8);
+      paint("M147 210 L223 203 L229 229 L140 238 Z M171 227 L190 225 L177 383 L158 378 Z", "#ae4e34", gold, 4);
+    } else {
+      cut("M163 130 Q153 143 152 169 Q152 198 165 221 L180 212 L170 177 L181 142 Z", "#354d73");
+      paint("M168 120 Q178 116 189 122 L212 138 L210 198 L198 213 L166 200 L160 152 Z", "#b85b37", gold, 6);
+      paint("M176 123 Q184 122 191 127 L203 136 L199 192 L174 185 L169 147 Z", "#303c51");
+      line("M167 124 Q171 138 174 157 M204 134 Q204 149 201 163", "#f0c77d", 3);
+      paint("M157 212 Q181 220 206 210 L209 233 Q182 245 154 233 Z M187 236 L201 233 L209 351 L194 359 Z", "#a64c37", gold, 4);
+      ctx.restore();
+    }
+  });
+  const toolTex = makeCanvasTex(380, textureHeight, (ctx) => {
+    ctx.translate(0, malletHeadroom);
+    const { cut, paint, line, cream, gold, skin } = performerInk(ctx);
+    if (pole) {
+      line("M31 260 L328 150", cream, 21);
+      line("M31 260 L328 150", "#362822", 14);
+      line("M29 260 L52 251 M306 158 L330 149", "#7c5b40", 19);
+      paint("M98 228 Q104 216 117 217 Q124 224 119 230 L102 238 Z M260 174 Q268 161 281 161 Q290 165 283 174 L271 181 Z", skin, "#986a50", 2.5);
+    } else {
+      cut("M190 119 Q193 104 212 91 Q231 73 240 48 Q248 25 262 3 L292 15 Q280 39 275 60 Q262 105 232 132 Q209 151 196 139 Z", "#465c80");
+      line("M256 17 L287 29 M260 9 L290 21 M226 105 C230 92 243 99 237 107 C233 111 230 108 232 104", gold, 3.8);
+      line("M274 12 L305 -86 M282 -96 L329 -82", cream, 18);
+      line("M274 12 L305 -86", "#594334", 10);
+      line("M282 -96 L329 -82", "#8f785a", 12);
+      paint("M263 6 Q266 -5 272 -12 Q280 -19 285 -12 Q289 -7 285 0 L282 14 Z", skin, "#986a50", 2.5);
+    }
+  });
+  const card = createThickCardstock(tex, width, height, { thickness: 0.028, tabWidth: 0.19, borderScale: 1.01 });
+  const toolCard = createThickCardstock(toolTex, width, height, { thickness: 0.009, tabWidth: 0, borderScale: 1 });
+  toolCard.children.find((mesh) => mesh.geometry.type === "BoxGeometry").visible = false;
+  const pivot = new THREE.Group();
+  const gripX = pole ? 189 : 204;
+  const gripY = pole ? 200 : 123;
+  pivot.position.set((gripX / 380 - 0.5) * width, (420 - gripY) * height / textureHeight, 0.024);
+  toolCard.position.set(-pivot.position.x, -pivot.position.y, 0);
+  pivot.add(toolCard);
+  card.add(pivot);
+
+  const sleeveTexture = pole ? makeCanvasTex(380, textureHeight, () => {}) : null;
+  if (sleeveTexture) {
+    const sleeves = createThickCardstock(sleeveTexture, width, height, { thickness: 0.004, tabWidth: 0, borderScale: 1 });
+    sleeves.children.find((mesh) => mesh.geometry.type === "BoxGeometry").visible = false;
+    sleeves.position.z = 0.016;
+    card.add(sleeves);
+  }
+  let lastRecoil = -1;
+
+  function setStroke(recoil) {
+    if (recoil === lastRecoil) return;
+    lastRecoil = recoil;
+    pivot.rotation.z = recoil * (pole ? -0.13 : 0.23);
+    pivot.rotation.y = pole ? 0 : recoil * 0.29;
+    if (!sleeveTexture) return;
+    const ctx = sleeveTexture.image.getContext("2d");
+    ctx.clearRect(0, 0, 380, textureHeight);
+    const { line, cream, gold } = performerInk(ctx);
+    const cos = Math.cos(pivot.rotation.z);
+    const sin = Math.sin(pivot.rotation.z);
+    for (const [sx, sy, ex, ey, hx, hy, ink] of [
+      [135, 150, 114, 191, 108, 227, "#395479"],
+      [221, 135, 248, 148, 272, 171, "#466286"],
+    ]) {
+      const x = gripX + (hx - gripX) * cos + (hy - gripY) * sin;
+      const y = gripY - (hx - gripX) * sin + (hy - gripY) * cos;
+      const sleeve = `M${sx} ${sy} Q${ex} ${ey} ${x} ${y}`;
+      line(sleeve, cream, 36);
+      line(sleeve, ink, 27);
+      const angle = Math.atan2(y - ey, x - ex);
+      line(`M${x + 11 * Math.sin(angle)} ${y - 11 * Math.cos(angle)} L${x - 11 * Math.sin(angle)} ${y + 11 * Math.cos(angle)}`, gold, 4);
+    }
+    sleeveTexture.needsUpdate = true;
+  }
+
+  setStroke(0);
+  return { card, setStroke };
 }
 
 // Build a single intricate die-cut silhouette cardstock tier for the L-shaped Papercraft Chimes!

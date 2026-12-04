@@ -537,6 +537,53 @@ export function createSidePavilion3D(side = "west") {
 }
 
 // 4. FRONT PLAZA CROSS-SHAPED WHITE STONE BRIDGE OVER CIRCULAR WATER POOL (十字小桥!)
+export function createMuseumStele() {
+  const g = new THREE.Group();
+  const box = (w, h, d, material, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+  };
+  box(2.32, 0.06, 0.47, paperMat(0xc6bdab), 0, 0.03, 0);
+  box(2.24, 0.07, 0.41, paperMat(0x624033), 0, 0.09, 0);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 112;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#30363a";
+  ctx.fillRect(0, 0, 640, 112);
+  ctx.fillStyle = "#dab472";
+  ctx.font = '700 63px "Noto Serif SC", serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  [..."湖北省博物館"].forEach((character, i) => ctx.fillText(character, 86 + i * 93.6, 57));
+  const print = new THREE.CanvasTexture(canvas);
+  print.colorSpace = THREE.SRGBColorSpace;
+  const stone = paperMat(0x30363a);
+  box(1.88, 0.33, 0.13, [
+    stone, stone, stone, stone,
+    new THREE.MeshStandardMaterial({ map: print, roughness: 0.95 }),
+    stone,
+  ], 0, 0.29, 0);
+  for (const x of [-1.015, 1.015]) {
+    box(0.15, 0.33, 0.14, paperMat(0xb8ae9c), x, 0.29, 0);
+  }
+  for (let i = 0; i < 15; i++) {
+    for (const z of [-0.145, 0.14]) {
+      const shrub = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.087),
+        paperMat([0x73503d, 0x815039, 0x6b4335][i % 3])
+      );
+      shrub.position.set((i - 7) * 0.144, 0.135, z);
+      shrub.scale.set(1.12, z > 0 ? 0.54 : 1.06, 0.82);
+      g.add(shrub);
+    }
+  }
+  enableShadows(g);
+  return g;
+}
+
 export function createCrossBridgeHalf3D(side = "left") {
   const g = new THREE.Group();
   const dir = side === "left" ? -1 : 1;
@@ -579,6 +626,7 @@ export function createCrossBridgeHalf3D(side = "left") {
   pier.position.set(dir * 0.12, 0.12, 0);
   g.add(pier);
 
+  g.scale.set(0.86, 0.9, 0.86);
   tagHotspot(g, "plaza");
   return g;
 }
@@ -1430,9 +1478,14 @@ export function createPaperSwordHero3D() {
   return g;
 }
 
-// 3. MINIATURE 3D FOLDED-PAPER 越王勾践剑 EXHIBITION HALL (Right Page — 1:1 to 越王勾践剑展厅.jpg!)
+// 3. MINIATURE 3D FOLDED-PAPER 越王勾践剑 EXHIBITION HALL
 export function createSwordHallMiniature3D() {
+  const root = new THREE.Group();
   const g = new THREE.Group();
+  const scale = 0.84;
+  root.position.set(2.69, 0, -0.93);
+  root.scale.setScalar(scale);
+  root.add(g);
 
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(2.05, 2.08, 0.06, 20),
@@ -1444,6 +1497,18 @@ export function createSwordHallMiniature3D() {
   const wallSegs = 9;
   const radius = 1.92;
   const wallH = 1.95;
+  const wallHinges = [];
+  function mountWall(ang, ...parts) {
+    const hingeBase = new THREE.Group();
+    hingeBase.position.set(Math.cos(ang) * radius, 0.06, Math.sin(ang) * radius);
+    hingeBase.rotation.y = -ang + Math.PI / 2;
+    const hinge = new THREE.Group();
+    hingeBase.add(hinge);
+    g.add(hingeBase);
+    for (const part of parts) hinge.attach(part);
+    wallHinges.push(hinge);
+  }
+
   for (let i = 0; i < wallSegs; i++) {
     if (i === 7) continue;
     const ang = -Math.PI * 0.92 + (i / (wallSegs - 1)) * Math.PI * 0.84;
@@ -1455,6 +1520,7 @@ export function createSwordHallMiniature3D() {
     seg.position.set(Math.cos(ang) * radius, wallH / 2 + 0.05, Math.sin(ang) * radius);
     seg.rotation.y = -ang + Math.PI / 2;
     g.add(seg);
+    const wallParts = [seg];
 
     if (i === 1) {
       const board = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.62, 0.04), paperMat(0x232220));
@@ -1465,7 +1531,42 @@ export function createSwordHallMiniature3D() {
       line.position.set(Math.cos(ang) * (radius - 0.1), 1.08, Math.sin(ang) * (radius - 0.1));
       line.rotation.y = -ang + Math.PI / 2;
       g.add(line);
+      wallParts.push(board, line);
     }
+    if (i === 6) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 384;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#373e40";
+      ctx.fillRect(0, 0, 256, 384);
+      ctx.strokeStyle = "#565b59";
+      for (let y = 0; y <= 392; y += 10) {
+        for (let x = (y % 20) - 10; x <= 256; x += 20) {
+          ctx.beginPath();
+          ctx.moveTo(x - 10, y);
+          ctx.lineTo(x, y - 10);
+          ctx.lineTo(x + 10, y);
+          ctx.lineTo(x, y + 10);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = "#e4c58b";
+      ctx.font = '700 38px "Noto Serif SC", serif';
+      ctx.textAlign = "center";
+      ctx.fillText("越王勾践剑", 128, 188);
+      const print = new THREE.CanvasTexture(canvas);
+      print.colorSpace = THREE.SRGBColorSpace;
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.64, 1.52),
+        new THREE.MeshStandardMaterial({ map: print, roughness: 0.92 })
+      );
+      panel.rotation.y = Math.PI;
+      panel.position.z = -0.051;
+      seg.add(panel);
+    }
+    mountWall(ang, ...wallParts);
   }
 
   const doorAng = -Math.PI * 0.92 + (7 / (wallSegs - 1)) * Math.PI * 0.84;
@@ -1473,6 +1574,7 @@ export function createSwordHallMiniature3D() {
   lintel.position.set(Math.cos(doorAng) * radius, wallH - 0.12, Math.sin(doorAng) * radius);
   lintel.rotation.y = -doorAng + Math.PI / 2;
   g.add(lintel);
+  mountWall(doorAng, lintel);
 
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(1.38, 0.025, 6, 20),
@@ -1522,15 +1624,31 @@ export function createSwordHallMiniature3D() {
     { x: 0.42, z: 1.18, ry: Math.PI * 1.06, coat: 0x62805e, pose: "child" },
     { x: -1.15, z: -0.35, ry: Math.PI * 0.45, coat: 0x564d75, pose: "standing" },
   ];
-  visitors.forEach((v) => {
+  const visitorHinges = visitors.map((v) => {
     const p = createPaperVisitor({ coat: v.coat, pose: v.pose, bag: Boolean(v.bag), scale: 0.82 });
     p.position.set(v.x, 0.06, v.z);
     p.rotation.y = v.ry;
     g.add(p);
+    return p;
   });
 
+  function setOpen(amount) {
+    const rise = THREE.MathUtils.smoothstep(amount, 0, 1);
+    for (const [i, hinge] of wallHinges.entries()) {
+      hinge.rotation.x = -(1 - rise) * Math.PI / 2;
+      hinge.position.y = (1 - rise) * i * 0.008;
+    }
+    ring.position.y = THREE.MathUtils.lerp(0.19, 2.02, rise);
+    tower.scale.y = THREE.MathUtils.lerp(0.055, 1, rise);
+    for (const visitor of visitorHinges) {
+      visitor.rotation.order = "YXZ";
+      visitor.rotation.x = (1 - rise) * Math.PI * 0.42;
+      visitor.scale.y = THREE.MathUtils.lerp(0.4, 1, rise);
+    }
+  }
+
   tagHotspot(g, "sword");
-  return g;
+  return { root, setOpen };
 }
 
 // 4. PURE 3D FOLDED-PAPER 元青花四爱图梅瓶 (Left Page Hero — 100% Folded Atlas Paper Craft!)

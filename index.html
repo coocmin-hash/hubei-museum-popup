@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>湖北省博物馆 · 3D 翻页立体书</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -33,6 +33,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
       background: radial-gradient(ellipse at 52% 45%, #223b2f 0%, var(--bg-top) 54%, var(--bg-bot) 100%);
       color: var(--cream);
       font-family: "Noto Serif SC", "Georgia", serif;
@@ -44,6 +45,7 @@
       position: fixed;
       inset: 0;
       cursor: grab;
+      touch-action: none;
     }
     #canvas-wrap:active { cursor: grabbing; }
 
@@ -474,6 +476,85 @@
       display: none;
     }
     .chime-btn.show { display: inline-flex; align-items: center; gap: 6px; }
+
+    @media (any-pointer: coarse) {
+      body { touch-action: manipulation; }
+      .brand-bar, .chapter-hero, .story-footer { left: max(12px, env(safe-area-inset-left)); }
+      .brand-bar, .top-tools { top: max(10px, env(safe-area-inset-top)); }
+      .top-tools, .map-drawer { right: max(12px, env(safe-area-inset-right)); }
+      .top-tools { gap: 5px; }
+      .pill-btn { min-height: 44px; padding: 0 9px; font-size: 11px; }
+      .pill-btn.icon-only { width: 44px; }
+      .brand-icon { width: 30px; height: 30px; }
+      .brand-title { font-size: 13px; }
+      .brand-sub { display: none; }
+      .chapter-hero {
+        top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+        max-width: calc(100vw - 32px);
+      }
+      .chapter-title { font-size: clamp(23px, 6.3vw, 30px); }
+      .chapter-place, .chapter-tip { font-size: 11px; }
+      .map-drawer {
+        top: calc(max(10px, env(safe-area-inset-top)) + 49px);
+        max-width: calc(100vw - 28px);
+        max-height: calc(100dvh - max(10px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - 51px);
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      .map-item { min-height: 44px; flex-shrink: 0; }
+      .turn-capsule {
+        left: max(12px, env(safe-area-inset-left));
+        right: max(12px, env(safe-area-inset-right));
+        bottom: max(12px, env(safe-area-inset-bottom));
+        width: auto;
+        padding: 7px 11px;
+      }
+      .turn-meta { margin-bottom: 0; letter-spacing: 0.04em; }
+      .turn-arrow { width: 44px; height: 44px; }
+      .turn-slider {
+        min-width: 0;
+        height: 34px;
+        background: linear-gradient(rgba(244, 234, 214, 0.28), rgba(244, 234, 214, 0.28)) center / 100% 2px no-repeat;
+      }
+      .turn-slider::-webkit-slider-thumb { width: 22px; height: 22px; }
+      .story-footer {
+        right: max(12px, env(safe-area-inset-right));
+        bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px);
+        pointer-events: none;
+      }
+      .story-text { font-size: 13px; }
+      .story-read-btn { min-height: 44px; margin: 0; pointer-events: auto; }
+      .detail-card {
+        left: auto;
+        right: max(12px, env(safe-area-inset-right));
+        top: auto;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        width: min(390px, calc(100vw - max(12px, env(safe-area-inset-right)) - max(12px, env(safe-area-inset-left))));
+        max-height: min(56dvh, 550px);
+      }
+      .detail-media { flex-shrink: 0; padding: 6px 8px; }
+      .detail-main-img { height: clamp(64px, 15dvh, 140px); }
+      .detail-close { width: 44px; height: 44px; }
+      .detail-body, .detail-thumbs { overscroll-behavior: contain; }
+      .showing-detail .chapter-hero,
+      .showing-detail .story-footer,
+      .showing-detail .turn-capsule { visibility: hidden; }
+    }
+
+    @media (any-pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+      .chapter-hero { top: calc(max(10px, env(safe-area-inset-top)) + 38px); }
+      .chapter-title { font-size: 22px; }
+      .chapter-place, .chapter-tip, .story-text, .story-eyebrow { display: none; }
+      .turn-capsule { left: auto; width: min(255px, 48vw); }
+      .story-footer { right: auto; bottom: max(5px, env(safe-area-inset-bottom)); }
+      .detail-card {
+        top: max(8px, env(safe-area-inset-top));
+        bottom: max(8px, env(safe-area-inset-bottom));
+        width: min(340px, 46vw);
+        max-height: none;
+      }
+      .showing-detail .top-tools { visibility: hidden; }
+    }
   </style>
 </head>
 <body>
@@ -494,10 +575,10 @@
   </header>
 
   <section class="chapter-hero" id="chapter-hero">
-    <div class="chapter-eyebrow" id="chapter-eyebrow">CHAPTER 01 / 04 · 湖博四馆</div>
-    <h1 class="chapter-title" id="chapter-title">南北主馆与十字桥</h1>
-    <div class="chapter-place" id="chapter-place">东湖之滨 · 湖北省博物馆</div>
-    <div class="chapter-tip" id="chapter-tip">左右拖拽书页翻页，或点击建筑查看介绍。</div>
+    <div class="chapter-eyebrow" id="chapter-eyebrow">COVER · 精装封皮</div>
+    <h1 class="chapter-title" id="chapter-title">荆楚瑰宝立体书</h1>
+    <div class="chapter-place" id="chapter-place">湖北省博物馆 · 湖博</div>
+    <div class="chapter-tip" id="chapter-tip">向左拖拽封面或点击封面翻开第一页。</div>
   </section>
 
   <!-- Top-Right 3 Minimal Pills -->
@@ -511,7 +592,7 @@
   <div class="map-drawer" id="map-drawer">
     <h3>章节跳转 · CHAPTERS</h3>
     <button class="map-item" data-jump="0">封皮 · 荆楚瑰宝 <span>COVER</span></button>
-    <button class="map-item" data-jump="1">01 · 南北主馆与十字桥 <span>PLATE 01</span></button>
+    <button class="map-item" data-jump="1">01 · 南北主馆 <span>PLATE 01</span></button>
     <button class="map-item" data-jump="2">02 · 曾侯乙编钟展厅 <span>PLATE 02</span></button>
     <button class="map-item" data-jump="3">03 · 越王勾践剑展厅 <span>PLATE 03</span></button>
     <button class="map-item" data-jump="4">04 · 元青花四爱图梅瓶展厅 <span>PLATE 04</span></button>
@@ -529,7 +610,7 @@
   <!-- Bottom-Left Narrative -->
   <div class="story-footer" id="story-footer">
     <div class="story-eyebrow" id="story-eyebrow">✦ 湖博漫游</div>
-    <div class="story-text" id="story-text">依东湖而立的楚式高台建筑群，南馆、北馆、东西两馆与汉白玉十字小桥沿中轴舒展。</div>
+    <div class="story-text" id="story-text">翻开这本手工纸艺立体图志，从东湖之滨的楚式殿堂走进三大镇馆展厅。</div>
     <button class="story-read-btn" id="btn-read-page">阅读本页详情 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-left:3px;"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></button>
   </div>
 
@@ -537,11 +618,11 @@
   <div class="turn-capsule">
     <div class="turn-meta">
       <span id="turn-status">拖拽翻页 · 旋转视角</span>
-      <strong id="turn-counter">01 / 04</strong>
+      <strong id="turn-counter">00 / 04</strong>
     </div>
     <div class="turn-controls">
-      <button class="turn-arrow" id="btn-prev" title="上一页">←</button>
-      <input class="turn-slider" type="range" id="open-slider" min="0" max="400" value="100" />
+      <button class="turn-arrow" id="btn-prev" title="上一页" disabled>←</button>
+      <input class="turn-slider" type="range" id="open-slider" min="0" max="400" value="0" />
       <button class="turn-arrow" id="btn-next" title="下一页">→</button>
     </div>
   </div>

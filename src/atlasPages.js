@@ -221,11 +221,11 @@ export function createAtlasPage1Texture(side) {
   // Circular manicured green hedge ring around the front plaza water pool!
   ctx.fillStyle = "#7ea664";
   ctx.beginPath();
-  ctx.arc(spineX, 795, 195, 0, Math.PI * 2);
+  ctx.arc(spineX, 795, 168, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#ebe3d0";
   ctx.beginPath();
-  ctx.arc(spineX, 795, 168, 0, Math.PI * 2);
+  ctx.arc(spineX, 795, 144, 0, Math.PI * 2);
   ctx.fill();
 
   // Vintage Atlas corner labels (exact 1:1 typography placement!)
@@ -233,10 +233,10 @@ export function createAtlasPage1Texture(side) {
   ctx.font = '600 26px "Georgia", "Noto Serif SC", serif';
   if (side === "left") {
     ctx.textAlign = "left";
-    ctx.fillText("HUBEI PROVINCIAL MUSEUM · 湖博四馆全景", 62, h - 58);
+    ctx.fillText("HUBEI PROVINCIAL MUSEUM · 湖博四馆全景", 62, h - 58, 450);
   } else {
     ctx.textAlign = "right";
-    ctx.fillText("PLATE  01", w - 62, h - 58);
+    ctx.fillText("01", w - 62, h - 58);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -297,7 +297,7 @@ export function createAtlasPage2Texture(side) {
     ctx.fillText("CHU TREASURES · 镇馆之宝", 62, h - 58);
   } else {
     ctx.textAlign = "right";
-    ctx.fillText("PLATE  02", w - 62, h - 58);
+    ctx.fillText("02", w - 62, h - 58);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -306,10 +306,96 @@ export function createAtlasPage2Texture(side) {
   return tex;
 }
 
+const bellScroll = new Path2D(
+  "M -31 8 C -15 8 -19 -16 -3 -16 C 12 -16 14 2 4 5 C -4 8 -9 1 -4 -3 " +
+  "M -31 14 C -16 14 -12 6 -7 2 M -19 -6 Q -23 -14 -15 -14"
+);
+
+function printChimeRelief(ctx, w, paperHeight = 0) {
+  ctx.strokeStyle = paperHeight ? "rgba(112, 87, 60, 0.095)" : "rgba(235, 192, 124, 0.22)";
+  ctx.fillStyle = paperHeight ? "rgba(112, 87, 60, 0.065)" : "rgba(235, 192, 124, 0.16)";
+  ctx.lineWidth = 2.8;
+  ctx.lineCap = "round";
+  for (let y = paperHeight ? 43 : 315, row = 0; y < (paperHeight || 830); y += 68, row++) {
+    for (let x = (row % 2) * 34; x <= w + 34; x += 68) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.stroke(bellScroll);
+      ctx.rotate(Math.PI);
+      ctx.stroke(bellScroll);
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(x + 34, y + 34, 6.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x + 33, y + 33, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function printSwordLozenges(ctx, w, paperHeight = 0) {
+  ctx.strokeStyle = paperHeight ? "rgba(87, 88, 77, 0.085)" : "rgba(20, 28, 28, 0.28)";
+  ctx.fillStyle = paperHeight ? "rgba(87, 88, 77, 0.055)" : "rgba(176, 165, 128, 0.14)";
+  ctx.lineWidth = 2.6;
+  for (let y = paperHeight ? 28 : 280, row = 0; y <= (paperHeight || 814); y += 21, row++) {
+    for (let x = (row % 2) * 27; x <= w + 27; x += 54) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 21);
+      ctx.lineTo(x + 27, y);
+      ctx.lineTo(x, y + 21);
+      ctx.lineTo(x - 27, y);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5);
+      ctx.lineTo(x + 7, y);
+      ctx.lineTo(x, y + 5);
+      ctx.lineTo(x - 7, y);
+      ctx.fill();
+    }
+  }
+}
+
+function printVaseFlorals(ctx, w, paperHeight = 0) {
+  ctx.strokeStyle = paperHeight ? "rgba(66, 85, 109, 0.09)" : "rgba(39, 77, 125, 0.25)";
+  ctx.fillStyle = paperHeight ? "rgba(66, 85, 109, 0.06)" : "rgba(39, 77, 125, 0.18)";
+  ctx.lineWidth = 3;
+  for (let y = paperHeight ? 104 : 360; y < (paperHeight || 813); y += 128) {
+    ctx.beginPath();
+    ctx.moveTo(-30, y);
+    for (let x = -30; x <= w; x += 144) {
+      ctx.bezierCurveTo(x + 34, y - 38, x + 36, y - 38, x + 72, y);
+      ctx.bezierCurveTo(x + 105, y + 38, x + 108, y + 38, x + 144, y);
+    }
+    ctx.stroke();
+    for (let x = 42; x < w + 35; x += 144) {
+      for (const [dx, dy, angle] of [[-26, -25, -0.62], [24, 24, -0.62], [43, 19, 0.44]]) {
+        ctx.beginPath();
+        ctx.ellipse(x + dx, y + dy, 13, 4.5, angle, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        ctx.beginPath();
+        ctx.ellipse(x + Math.cos(a) * 9.5, y + Math.sin(a) * 9.5, 10, 4.6, a, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+const carpetPrints = { chimes: printChimeRelief, sword: printSwordLozenges, vase: printVaseFlorals };
+
 // Clean architectural indoor gallery floor texture for Spreads 2, 3, 4 (NO trees/grass!)
 export function createAtlasGalleryPageTexture(side, {
   plate = "02",
-  label = "ZENG HOUYI CHIMES · 曾侯乙编钟厅",
+  label = "曾侯乙编钟厅",
+  ornament,
   floorColor = "#dcd2bd",
   carpetColor = "#8d3429",
   accentLine = "#d9b366",
@@ -360,7 +446,20 @@ export function createAtlasGalleryPageTexture(side, {
   ctx.fillStyle = carpetColor;
   const carpetX = side === "left" ? 210 : 0;
   const carpetW = side === "left" ? w - 210 : 814;
-  ctx.fillRect(carpetX, 280, carpetW, 530);
+  const carpetY = 280, carpetH = 530;
+  ctx.fillRect(carpetX, carpetY, carpetW, carpetH);
+
+  const printOrnament = carpetPrints[ornament];
+  if (printOrnament) {
+    ctx.save();
+    ctx.beginPath();
+    const trimX = side === "left" ? 235 : 0;
+    ctx.rect(trimX, 305, side === "left" ? w - trimX : 783, 480);
+    ctx.clip();
+    ctx.translate(side === "left" ? 0 : -w, 0);
+    printOrnament(ctx, w * 2);
+    ctx.restore();
+  }
 
   ctx.strokeStyle = accentLine;
   ctx.lineWidth = 5;
@@ -375,6 +474,17 @@ export function createAtlasGalleryPageTexture(side, {
   ctx.fillStyle = "rgba(246, 239, 224, 0.72)";
   ctx.fillRect(side === "left" ? 170 : 0, 825, side === "left" ? w - 170 : 854, 118);
 
+  if (printOrnament) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(side === "left" ? 48 : 0, 100, w - 48, h - 184);
+    ctx.rect(carpetX, carpetY, carpetW, carpetH);
+    ctx.clip("evenodd");
+    ctx.translate(side === "left" ? 0 : -w, 0);
+    printOrnament(ctx, w * 2, h);
+    ctx.restore();
+  }
+
   // Vintage Atlas corner labels
   ctx.fillStyle = "rgba(74, 64, 48, 0.74)";
   ctx.font = '600 26px "Georgia", "Noto Serif SC", serif';
@@ -383,7 +493,7 @@ export function createAtlasGalleryPageTexture(side, {
     ctx.fillText(label, 62, h - 58);
   } else {
     ctx.textAlign = "right";
-    ctx.fillText(`PLATE  ${plate}`, w - 62, h - 58);
+    ctx.fillText(plate, w - 62, h - 58);
   }
 
   const tex = new THREE.CanvasTexture(c);
