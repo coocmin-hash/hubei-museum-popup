@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>湖北省博物馆 · 3D 翻页立体书</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-top: #1c3127;
+      --bg-bot: #13221b;
+      --cream: #f4ead6;
+      --cream-soft: #c9c3b2;
+      --gold: #e4ba64;
+      --gold-dim: rgba(228, 186, 100, 0.34);
+      --pill-bg: rgba(22, 39, 31, 0.78);
+      --pill-border: rgba(228, 186, 100, 0.28);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 52% 45%, #223b2f 0%, var(--bg-top) 54%, var(--bg-bot) 100%);
+      color: var(--cream);
+      font-family: "Noto Serif SC", "Georgia", serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      cursor: grab;
+    }
+    #canvas-wrap:active { cursor: grabbing; }
+
+    /* Top-Left Brand + Floating Editorial Chapter Header (1:1 The Folded Atlas) */
+    .brand-bar {
+      position: fixed;
+      top: 20px;
+      left: 26px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      pointer-events: none;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: #eed28d;
+      color: #1c3127;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 13px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--cream);
+      line-height: 1.1;
+    }
+    .brand-sub {
+      font-size: 9.5px;
+      letter-spacing: 0.22em;
+      color: var(--gold);
+      font-family: "Noto Sans SC", sans-serif;
+      margin-top: 3px;
+      opacity: 0.9;
+    }
+
+    .chapter-hero {
+      position: fixed;
+      top: 74px;
+      left: 26px;
+      z-index: 12;
+      max-width: 370px;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    .chapter-eyebrow {
+      font-size: 10.5px;
+      letter-spacing: 0.2em;
+      color: var(--gold);
+      font-family: "Noto Sans SC", sans-serif;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .chapter-eyebrow::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: var(--gold);
+      opacity: 0.7;
+    }
+    .chapter-title {
+      font-size: 38px;
+      font-weight: 900;
+      line-height: 1.12;
+      letter-spacing: 0.02em;
+      color: var(--cream);
+      text-shadow: 0 3px 18px rgba(8, 16, 12, 0.45);
+    }
+    .chapter-place {
+      font-size: 14px;
+      font-style: italic;
+      color: var(--cream-soft);
+      margin-top: 6px;
+    }
+    .chapter-tip {
+      font-size: 12px;
+      color: var(--gold);
+      font-family: "Noto Sans SC", sans-serif;
+      margin-top: 8px;
+      opacity: 0.92;
+    }
+
+    /* Top-Right 3 Minimal Pills (Reset view / Sound / Map) */
+    .top-tools {
+      position: fixed;
+      top: 20px;
+      right: 26px;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--pill-border);
+      background: var(--pill-bg);
+      color: var(--cream);
+      font-size: 12.5px;
+      font-family: "Noto Sans SC", sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      transition: all 0.16s ease;
+    }
+    .pill-btn:hover {
+      background: rgba(34, 62, 48, 0.92);
+      border-color: var(--gold);
+    }
+    .pill-btn.icon-only {
+      width: 36px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    /* Bottom-Left Narrative Caption + Read This Page */
+    .story-footer {
+      position: fixed;
+      left: 26px;
+      bottom: 22px;
+      z-index: 12;
+      max-width: 440px;
+    }
+    .story-eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--gold);
+      font-family: "Noto Sans SC", sans-serif;
+      margin-bottom: 5px;
+    }
+    .story-text {
+      font-size: 16.5px;
+      line-height: 1.5;
+      color: var(--cream);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    .story-read-btn {
+      margin-top: 9px;
+      border: none;
+      background: transparent;
+      color: var(--gold);
+      font-size: 12.5px;
+      font-family: "Noto Sans SC", sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(228, 186, 100, 0.45);
+      transition: opacity 0.16s ease;
+    }
+    .story-read-btn:hover { opacity: 0.8; }
+
+    /* Bottom-Right Compact Page-Turn Capsule (1:1 PAPER TURNS · TABLE ROTATES) */
+    .turn-capsule {
+      position: fixed;
+      right: 26px;
+      bottom: 22px;
+      z-index: 15;
+      width: 282px;
+      padding: 11px 14px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--pill-border);
+      background: var(--pill-bg);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 32px rgba(6, 14, 10, 0.4);
+    }
+    .turn-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      color: var(--cream-soft);
+      font-family: "Noto Sans SC", sans-serif;
+      margin-bottom: 9px;
+    }
+    .turn-meta strong {
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .turn-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .turn-arrow {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid var(--pill-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--cream);
+      font-size: 14px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .turn-arrow:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: rgba(228, 186, 100, 0.16);
+    }
+    .turn-arrow:disabled { opacity: 0.3; cursor: default; }
+
+    .turn-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 2px;
+      background: rgba(244, 234, 214, 0.28);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    .turn-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2.5px solid #1c3127;
+      box-shadow: 0 0 0 2px var(--gold);
+      cursor: grab;
+    }
+
+    /* Map / Quick Jump Drawer */
+    .map-drawer {
+      position: fixed;
+      top: 66px;
+      right: 26px;
+      z-index: 25;
+      width: 256px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--pill-border);
+      background: rgba(20, 35, 28, 0.94);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .map-drawer.open { display: flex; }
+    .map-drawer h3 {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      font-family: "Noto Sans SC", sans-serif;
+      margin-bottom: 2px;
+    }
+    .map-item {
+      border: 1px solid rgba(228, 186, 100, 0.2);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--cream);
+      border-radius: 9px;
+      padding: 8px 11px;
+      text-align: left;
+      cursor: pointer;
+      font-family: "Noto Sans SC", sans-serif;
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.15s ease;
+    }
+    .map-item:hover {
+      background: rgba(228, 186, 100, 0.15);
+      border-color: var(--gold);
+    }
+    .map-item span { font-size: 10.5px; color: var(--gold); }
+
+    /* Hover Tooltip */
+    #hover-tag {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      padding: 5px 11px;
+      border-radius: 7px;
+      background: rgba(24, 39, 31, 0.92);
+      border: 1px solid var(--gold-dim);
+      color: var(--cream);
+      font-size: 12px;
+      font-family: "Noto Sans SC", sans-serif;
+      transform: translate(-50%, -135%);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      white-space: nowrap;
+    }
+    #hover-tag.visible { opacity: 1; }
+
+    /* Anchored Dark-Brown Parchment Popover Card beside Clicked 3D Object */
+    .detail-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+      display: none;
+    }
+    .detail-backdrop.open { display: block; }
+
+    .detail-card {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: min(352px, 88vw);
+      max-height: min(74vh, 540px);
+      background: linear-gradient(180deg, #faf3e5 0%, #f2e7d2 100%);
+      border: 2px solid #b58842;
+      border-radius: 13px;
+      box-shadow: 0 22px 54px rgba(8, 10, 8, 0.55);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      pointer-events: auto;
+    }
+    .detail-media {
+      background: #231912;
+      padding: 10px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-bottom: 1px solid rgba(138, 96, 46, 0.3);
+    }
+    .detail-main-img {
+      width: 100%;
+      height: 162px;
+      object-fit: cover;
+      border-radius: 7px;
+      background: #17100c;
+    }
+    .detail-thumbs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .detail-thumb {
+      width: 50px;
+      height: 36px;
+      object-fit: cover;
+      border-radius: 4px;
+      cursor: pointer;
+      opacity: 0.6;
+      border: 2px solid transparent;
+      flex-shrink: 0;
+    }
+    .detail-thumb.active { opacity: 1; border-color: #e4ba64; }
+
+    .detail-body {
+      padding: 13px 16px 15px;
+      overflow-y: auto;
+      color: #362216;
+    }
+    .detail-close {
+      border: 1px solid rgba(74, 48, 29, 0.25);
+      background: rgba(74, 48, 29, 0.08);
+      color: #362216;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .detail-era {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: #8f2d22;
+      font-weight: 700;
+      font-family: "Noto Sans SC", sans-serif;
+    }
+    .detail-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #2b1a10;
+      margin-top: 3px;
+    }
+    .detail-subtitle {
+      font-size: 12px;
+      color: #6b4c35;
+      margin-top: 2px;
+      font-family: "Noto Sans SC", sans-serif;
+    }
+    .detail-desc {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.72;
+      color: #3d281a;
+      font-family: "Noto Sans SC", sans-serif;
+    }
+    .detail-specs {
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(74, 48, 29, 0.24);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      font-family: "Noto Sans SC", sans-serif;
+    }
+    .spec-item span { display: block; font-size: 11px; color: #78563c; }
+    .spec-item strong { font-size: 12.5px; color: #2c1b10; font-weight: 700; }
+
+    .chime-btn {
+      margin-top: 12px;
+      border: 1px solid #b58842;
+      background: #3d2417;
+      color: #faf3e5;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      cursor: pointer;
+      font-family: "Noto Sans SC", sans-serif;
+      display: none;
+    }
+    .chime-btn.show { display: inline-flex; align-items: center; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div aria-hidden="true" style="position:fixed;opacity:0;pointer-events:none;z-index:-1;font-size:12px;">
+    <span style="font-family:'Noto Serif SC',serif;font-weight:900;">湖北省博物馆湖博四馆全景镇馆之宝南北主馆十字桥荆楚瑰宝手绘立体书精装版曾侯乙编钟越王勾践剑元青花四爱图梅瓶展厅</span>
+    <span style="font-family:'Noto Sans SC',sans-serif;font-weight:500;">湖博广场镇馆之宝荆楚瑰宝手绘立体书精装版展品说明王羲之爱兰陶渊明爱菊周敦颐爱莲林和靖爱梅鹤</span>
+  </div>
+
+  <div id="canvas-wrap"></div>
+
+  <!-- Top-Left Brand + Editorial Chapter Header -->
+  <header class="brand-bar">
+    <div class="brand-icon">湖博</div>
+    <div>
+      <div class="brand-title">湖北省博物馆</div>
+      <div class="brand-sub">THE FOLDED ATLAS · 湖博立体书</div>
+    </div>
+  </header>
+
+  <section class="chapter-hero" id="chapter-hero">
+    <div class="chapter-eyebrow" id="chapter-eyebrow">CHAPTER 01 / 04 · 湖博四馆</div>
+    <h1 class="chapter-title" id="chapter-title">南北主馆与十字桥</h1>
+    <div class="chapter-place" id="chapter-place">东湖之滨 · 湖北省博物馆</div>
+    <div class="chapter-tip" id="chapter-tip">左右拖拽书页翻页，或点击建筑查看介绍。</div>
+  </section>
+
+  <!-- Top-Right 3 Minimal Pills -->
+  <div class="top-tools">
+    <button class="pill-btn" id="btn-reset">重置视角</button>
+    <button class="pill-btn icon-only" id="btn-sound" title="音效开关"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+    <button class="pill-btn" id="btn-map">导览</button>
+  </div>
+
+  <!-- Quick Jump Map Drawer -->
+  <div class="map-drawer" id="map-drawer">
+    <h3>章节跳转 · CHAPTERS</h3>
+    <button class="map-item" data-jump="0">封皮 · 荆楚瑰宝 <span>COVER</span></button>
+    <button class="map-item" data-jump="1">01 · 南北主馆与十字桥 <span>PLATE 01</span></button>
+    <button class="map-item" data-jump="2">02 · 曾侯乙编钟展厅 <span>PLATE 02</span></button>
+    <button class="map-item" data-jump="3">03 · 越王勾践剑展厅 <span>PLATE 03</span></button>
+    <button class="map-item" data-jump="4">04 · 元青花四爱图梅瓶展厅 <span>PLATE 04</span></button>
+    <h3 style="margin-top:6px;">点位导览 · LANDMARKS</h3>
+    <button class="map-item" data-inspect="south">南馆 · 三期新馆 <span>01</span></button>
+    <button class="map-item" data-inspect="north">北馆 · 综合馆 <span>01</span></button>
+    <button class="map-item" data-inspect="west">西馆 · 编钟馆与剧场 <span>01</span></button>
+    <button class="map-item" data-inspect="east">东馆 · 楚文化馆 <span>01</span></button>
+    <button class="map-item" data-inspect="plaza">北馆前广场 · 十字小桥 <span>01</span></button>
+    <button class="map-item" data-inspect="chimes">曾侯乙编钟 · 奏乐 <span>02</span></button>
+    <button class="map-item" data-inspect="sword">越王勾践剑 <span>03</span></button>
+    <button class="map-item" data-inspect="vase">元青花四爱图梅瓶 <span>04</span></button>
+  </div>
+
+  <!-- Bottom-Left Narrative -->
+  <div class="story-footer" id="story-footer">
+    <div class="story-eyebrow" id="story-eyebrow">✦ 湖博漫游</div>
+    <div class="story-text" id="story-text">依东湖而立的楚式高台建筑群，南馆、北馆、东西两馆与汉白玉十字小桥沿中轴舒展。</div>
+    <button class="story-read-btn" id="btn-read-page">阅读本页详情 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-left:3px;"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></button>
+  </div>
+
+  <!-- Bottom-Right Compact Page-Turn Capsule -->
+  <div class="turn-capsule">
+    <div class="turn-meta">
+      <span id="turn-status">拖拽翻页 · 旋转视角</span>
+      <strong id="turn-counter">01 / 04</strong>
+    </div>
+    <div class="turn-controls">
+      <button class="turn-arrow" id="btn-prev" title="上一页">←</button>
+      <input class="turn-slider" type="range" id="open-slider" min="0" max="400" value="100" />
+      <button class="turn-arrow" id="btn-next" title="下一页">→</button>
+    </div>
+  </div>
+
+  <div id="hover-tag"></div>
+
+  <!-- Anchored Dark-Brown Parchment Popover Card -->
+  <div class="detail-backdrop" id="detail-modal">
+    <div class="detail-card" id="detail-card">
+      <div class="detail-media">
+        <img class="detail-main-img" id="detail-img" src="" alt="" />
+        <div class="detail-thumbs" id="detail-thumbs"></div>
+      </div>
+      <div class="detail-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="detail-era" id="detail-era"></div>
+          <button class="detail-close" id="detail-close" title="关闭">×</button>
+        </div>
+        <h2 class="detail-title" id="detail-title"></h2>
+        <div class="detail-subtitle" id="detail-subtitle"></div>
+        <p class="detail-desc" id="detail-desc"></p>
+        <div class="detail-specs" id="detail-specs"></div>
+        <button class="chime-btn" id="btn-play-chime">敲击编钟 · 聆听古乐</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=15"></script>
+</body>
+</html>
